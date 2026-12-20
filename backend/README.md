@@ -170,7 +170,9 @@ ao modelo com os parecidos (ex.: 'ENGENHARIA ELETRICA' → 'ENGENHARIA ELETROTÉ
 executar sem linhas, ela também volta ao modelo uma vez para revisar os filtros (autocorreção com o
 resultado da execução, como no DIN-SQL e no MAC-SQL). Quando a consulta usa `evadiu`/`formou` só para
 contar alunos (sem semestre, período ou tipo de saída), o backend troca por `situacao_atual`, para o total
-bater com os cards do dashboard (`evadiu = 1` inclui quem evadiu e depois voltou).
+bater com os cards do dashboard (`evadiu = 1` inclui quem evadiu e depois voltou). Do mesmo modo, uma contagem
+em `alunos_periodo` que não cita período nem semestre vira contagem em `alunos` pela situação atual (sem
+fixar o período, a soma contaria o mesmo aluno uma vez por período).
 
 ## Avaliação do chat
 

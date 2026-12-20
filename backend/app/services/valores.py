@@ -161,13 +161,30 @@ _EVENTO = {
 
 
 def usar_situacao_atual(sql: str) -> tuple[str, list[str]]:
-    """Troca evadiu/formou por situacao_atual quando a consulta só conta ou filtra alunos."""
+    """Conta cada aluno uma vez, pela situação atual, quando a pergunta não fala de período (como os cards).
+
+    - evadiu/formou só para contar ou filtrar alunos → situacao_atual = 'EVADIDO'/'FORMADO';
+    - alunos_periodo sem nenhum período ou semestre → alunos (com situacao_atual no lugar de categoria):
+      sem fixar o período, somar alunos_periodo conta o mesmo aluno uma vez por período.
+    """
     try:
         root = sqlglot.parse_one(sql, read="sqlite")
     except sqlglot.errors.ParseError:
         return sql, []
     usadas = {c.name.lower() for c in root.find_all(exp.Column)}
     trocadas = []
+
+    tabelas = [t for t in root.find_all(exp.Table)]
+    nomes = {t.name.lower() for t in tabelas}
+    if nomes == {"alunos_periodo"} and not usadas & {"periodo_letivo", "semestre"}:
+        for t in tabelas:
+            t.set("this", exp.to_identifier("alunos"))
+        for col in list(root.find_all(exp.Column)):
+            if col.name.lower() == "categoria":
+                col.set("this", exp.to_identifier("situacao_atual"))
+        usadas = {c.name.lower() for c in root.find_all(exp.Column)}
+        trocadas.append("alunos_periodo sem período → alunos (situação atual)")
+
     for coluna, (categoria, colunas_evento) in _EVENTO.items():
         if coluna not in usadas or usadas & colunas_evento:
             continue

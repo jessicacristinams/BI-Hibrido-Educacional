@@ -218,14 +218,21 @@ def test_consulta_vazia_volta_ao_modelo_uma_vez(make_client):
     assert "não retornou nenhuma linha" in llm.chamadas[1]["messages"][-1]["content"]
 
 
-def test_evadidos_por_curso_batem_com_o_card_do_dashboard(make_client, db_path):
-    """Pergunta relatada: o modelo usou evadiu = 1 (evadiu alguma vez) e o total não batia com o card."""
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # 1ª versão relatada: evadiu = 1 (evadiu alguma vez, inclusive quem voltou)
+        "SELECT curso, COUNT(*) AS evadidos FROM alunos WHERE evadiu = 1 AND curso IN "
+        "('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC",
+        # 2ª versão relatada: soma em alunos_periodo sem período (conta o aluno uma vez por período)
+        "SELECT curso, SUM(categoria = 'EVADIDO') AS evadidos FROM alunos_periodo WHERE curso IN "
+        "('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC",
+    ],
+)
+def test_evadidos_por_curso_batem_com_o_card_do_dashboard(make_client, db_path, sql):
+    """Perguntas relatadas em que o total do chat não batia com o card do dashboard."""
     from app.painel.alunos import painel_alunos
 
-    sql = (
-        "SELECT curso, COUNT(*) AS evadidos FROM alunos WHERE evadiu = 1 AND curso IN "
-        "('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC"
-    )
     llm = FakeLLM([{"relevante": True, "sql": sql}, "ok"])
     body = make_client(llm).post("/api/chat", json={"pergunta": "Compare os evadidos de Computação e Civil"}).json()
     assert "situacao_atual" in body["sql"]

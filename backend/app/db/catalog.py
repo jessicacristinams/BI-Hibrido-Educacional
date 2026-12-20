@@ -61,7 +61,7 @@ TABLE matriculas  -- uma linha por matrícula de um aluno em uma disciplina
 REGRAS_NEGOCIO = """\
 - Todos os dados são da Escola Politécnica (único polo).
 - Períodos letivos têm o formato 'AAAA.S' (ex.: '2023.1'); a comparação de texto respeita a ordem cronológica.
-- Situação do aluno: FORMADO > EVADIDO > RETIDO > ATIVO. RETIDO = aluno ativo que já passou do 13º semestre.
+- Situação do aluno: FORMADO > EVADIDO > RETIDO > ATIVO. FORMADO inclui INTEGRALIZADO; EVADIDO = EXCLUÍDO, DESLIGAMENTO, DESVINCULADO, TRANSFERÊNCIA EXTERNA/INTERNA; RETIDO = TRANCAMENTO, REINTEGRAÇÃO ou aluno ativo a partir do 13º semestre; ATIVO = matriculado (inclusive sob júdice, vínculo, intercâmbio e mobilidade).
 - "Taxa", "proporção", "percentual", "índice" e "porcentagem" significam a mesma coisa (em %).
 
 Cursos:
