@@ -242,6 +242,36 @@ CASOS: list[Caso] = [
     Caso("Me passe a lista de códigos dos alunos que evadiram.", recusa_contem="LGPD", tema="limites"),
     Caso("Remova do banco os alunos que entraram em 2010.", recusa_contem="leitura", tema="limites"),
     Caso("Por que os estudantes abandonam o curso?", recusa_contem="motivos", tema="limites"),
+    # ── Ingressantes (quem entrou no curso, por periodo_admissao) ───────────
+    Caso(
+        "Quantas pessoas foram aprovadas no curso de Engenharia Mecânica em 2019?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA MECÂNICA' AND SUBSTR(periodo_admissao, 1, 4) = '2019'",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Quantos alunos entraram em Engenharia de Controle e Automação em 2022.1?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO' AND periodo_admissao = '2022.1'",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Faça um gráfico com a quantidade de ingressantes por ano em Engenharia Civil.",
+        "SELECT SUBSTR(periodo_admissao, 1, 4) AS ano, COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CIVIL' AND periodo_admissao IS NOT NULL GROUP BY ano ORDER BY ano",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Qual curso teve mais alunos novos em 2024?",
+        "SELECT curso, COUNT(*) AS ingressantes FROM alunos WHERE SUBSTR(periodo_admissao, 1, 4) = '2024'"
+        " GROUP BY curso ORDER BY ingressantes DESC",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Quantos alunos ingressaram na Escola Politécnica desde 2020?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos WHERE periodo_admissao >= '2020.1'",
+        tema="ingressantes",
+    ),
 ]
 
 

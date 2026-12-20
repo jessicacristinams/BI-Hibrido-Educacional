@@ -93,7 +93,15 @@ Situação dos alunos (igual aos cards do dashboard):
   "evadiram nos N primeiros semestres" = semestre_evasao <= N) e alunos.tipo_evasao ("tipo de saída",
   "forma de saída"), sempre com evadiu = 1. "Em quantos semestres se formam" / "tempo médio até a
   formatura" = AVG(alunos.semestre_formacao) com formou = 1 (não subtraia outras colunas).
-- Ingressantes por período = alunos agrupados por periodo_admissao.
+
+Ingressantes (quem entrou no curso):
+- "Entraram", "ingressaram", "ingressantes", "admitidos", "calouros", "novos alunos", "foram aprovados no
+  curso/vestibular/SISU", "passaram em [curso]" = alunos contados pela data de entrada: COUNT(*) FROM alunos
+  com periodo_admissao. Não use alunos_periodo nem matriculas para isso.
+- Ano de entrada ("em 2020", "por ano") = SUBSTR(periodo_admissao, 1, 4) (ex.: SUBSTR(periodo_admissao, 1, 4)
+  = '2020'); período de entrada ("em 2020.1", "por período/semestre de entrada") = periodo_admissao.
+- Pessoas "aprovadas no curso" = ingressantes; "aprovações" ou "aprovados em disciplinas" = matriculas.aprovado.
+- "Desde/a partir de AAAA" = periodo_admissao >= 'AAAA.1'; "até AAAA" = periodo_admissao <= 'AAAA.2'.
 
 Disciplinas:
 - Taxa de aprovação = SUM(aprovado) ÷ (SUM(aprovado) + SUM(reprovado)) — o denominador NÃO é COUNT(*), que

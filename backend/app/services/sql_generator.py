@@ -117,6 +117,21 @@ EXEMPLOS: list[tuple[str, str]] = [
         " WHERE periodo_admissao IS NOT NULL GROUP BY periodo_admissao, curso ORDER BY periodo_admissao, curso",
     ),
     (
+        "Quantas pessoas foram aprovadas em Engenharia Civil em 2020?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CIVIL' AND SUBSTR(periodo_admissao, 1, 4) = '2020'",
+    ),
+    (
+        "Quantos alunos entraram por ano em Engenharia da Computação?",
+        "SELECT SUBSTR(periodo_admissao, 1, 4) AS ano, COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA COMPUTACÃO' AND periodo_admissao IS NOT NULL GROUP BY ano ORDER BY ano",
+    ),
+    (
+        "Qual curso recebeu mais calouros em 2023?",
+        "SELECT curso, COUNT(*) AS ingressantes FROM alunos WHERE SUBSTR(periodo_admissao, 1, 4) = '2023'"
+        " GROUP BY curso ORDER BY ingressantes DESC",
+    ),
+    (
         "Quais disciplinas possuem maior taxa de reprovação?",
         "SELECT disciplina, SUM(aprovado) + SUM(reprovado) AS avaliados,"
         " ROUND(100.0 * SUM(reprovado) / (SUM(aprovado) + SUM(reprovado)), 1) AS taxa_reprovacao_pct"
