@@ -147,3 +147,33 @@ def _problema(coluna: str, valor: str, sugestoes: list[str]) -> str:
     if sugestoes:
         texto += " — parecidos: " + ", ".join(f"'{s}'" for s in sugestoes)
     return texto
+
+
+# ── Situação atual × "evadiu/formou alguma vez" ───────────────────────────────
+
+# evadiu = 1 inclui quem evadiu e depois voltou (reintegração); os cards do dashboard contam a situação
+# atual. Só quando a pergunta é sobre o evento (semestre, período ou tipo de saída/formatura) a coluna
+# evadiu/formou é a certa.
+_EVENTO = {
+    "evadiu": ("EVADIDO", {"semestre_evasao", "periodo_evasao", "tipo_evasao"}),
+    "formou": ("FORMADO", {"semestre_formacao", "periodo_formacao"}),
+}
+
+
+def usar_situacao_atual(sql: str) -> tuple[str, list[str]]:
+    """Troca evadiu/formou por situacao_atual quando a consulta só conta ou filtra alunos."""
+    try:
+        root = sqlglot.parse_one(sql, read="sqlite")
+    except sqlglot.errors.ParseError:
+        return sql, []
+    usadas = {c.name.lower() for c in root.find_all(exp.Column)}
+    trocadas = []
+    for coluna, (categoria, colunas_evento) in _EVENTO.items():
+        if coluna not in usadas or usadas & colunas_evento:
+            continue
+        for col in list(root.find_all(exp.Column)):
+            if col.name.lower() == coluna:
+                situacao = exp.column("situacao_atual", table=col.table or None)
+                col.replace(exp.Paren(this=exp.EQ(this=situacao, expression=exp.Literal.string(categoria))))
+        trocadas.append(f"{coluna} → situacao_atual = '{categoria}'")
+    return (root.sql(dialect="sqlite") if trocadas else sql), trocadas

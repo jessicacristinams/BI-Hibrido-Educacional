@@ -168,11 +168,13 @@ filtros contra o banco, como na recuperação de valores do CHESS: diferenças s
 (ex.: `curso_busca = 'ENGENHARIA ELETROTÉCNICA'`) são corrigidas na hora; valores que não existem voltam
 ao modelo com os parecidos (ex.: 'ENGENHARIA ELETRICA' → 'ENGENHARIA ELETROTÉCNICA'). Se a consulta
 executar sem linhas, ela também volta ao modelo uma vez para revisar os filtros (autocorreção com o
-resultado da execução, como no DIN-SQL e no MAC-SQL).
+resultado da execução, como no DIN-SQL e no MAC-SQL). Quando a consulta usa `evadiu`/`formou` só para
+contar alunos (sem semestre, período ou tipo de saída), o backend troca por `situacao_atual`, para o total
+bater com os cards do dashboard (`evadiu = 1` inclui quem evadiu e depois voltou).
 
 ## Avaliação do chat
 
-`scripts/avaliar_chat.py` mede se o chat responde com os números certos. São 32 perguntas
+`scripts/avaliar_chat.py` mede se o chat responde com os números certos. São 33 perguntas
 (evasão, retenção, disciplinas, comparações, acompanhamento e limites), escritas de outro jeito que
 os exemplos do prompt, para medir se o chat entende perguntas parecidas. Cada uma tem uma consulta de
 referência conferida com o dashboard. O script faz a pergunta ao modelo configurado no `.env`, roda a

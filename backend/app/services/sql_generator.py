@@ -23,6 +23,11 @@ EXEMPLOS: list[tuple[str, str]] = [
         " FROM alunos GROUP BY curso ORDER BY taxa_evasao_pct DESC",
     ),
     (
+        "Faça um gráfico comparando os alunos evadidos de Engenharia Civil e Engenharia Mecânica.",
+        "SELECT curso, SUM(situacao_atual = 'EVADIDO') AS evadidos FROM alunos"
+        " WHERE curso IN ('ENGENHARIA CIVIL', 'ENGENHARIA MECÂNICA') GROUP BY curso ORDER BY evadidos DESC",
+    ),
+    (
         "Qual curso tem a maior proporção de formados?",
         "SELECT curso, COUNT(*) AS total_alunos, SUM(situacao_atual = 'FORMADO') AS formados,"
         " ROUND(100.0 * SUM(situacao_atual = 'FORMADO') / COUNT(*), 1) AS taxa_formados_pct"

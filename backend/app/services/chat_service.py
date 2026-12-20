@@ -14,7 +14,7 @@ from app.services.chart_spec import escolher_grafico
 from app.services.llm import LLMClient, LLMMessage
 from app.services.sql_generator import generate_sql
 from app.services.sql_guard import validate_select
-from app.services.valores import revisar_valores
+from app.services.valores import revisar_valores, usar_situacao_atual
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +62,9 @@ class ChatService:
                 return gerado.motivo or FORA_DO_ESCOPO
             try:
                 sql = validate_select(gerado.sql, TABELAS_PERMITIDAS)
+                sql, trocadas = usar_situacao_atual(sql)
+                if trocadas:
+                    log.info("situação atual em vez de evento: %s", "; ".join(trocadas))
                 revisao = revisar_valores(sql, self._settings.database_path)
                 if revisao.corrigidos:
                     log.info("valores corrigidos: %s", "; ".join(revisao.corrigidos))
