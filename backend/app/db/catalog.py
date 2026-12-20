@@ -108,6 +108,15 @@ Disciplinas:
   "primeiro semestre" = semestre = 1). É o semestre do curso, NÃO um período letivo como 2023.1.
 - Médias de nota e de faltas consideram só valores não nulos (AVG já ignora NULL).
 
+Cruzamentos e termos ambíguos:
+- Perguntas que cruzam evasão ou formação com disciplinas (ex.: "em que disciplinas reprovam os alunos que
+  evadem", "notas de quem se formou") SÃO respondíveis: junte alunos e matriculas por codigo_estudante (o
+  código só pode aparecer no JOIN, nunca no resultado). "No semestre em que evadem" = o último período com
+  matrícula do aluno até alunos.periodo_evasao.
+- "Semestre" sozinho ("qual semestre", "no 3º semestre", "semestre do curso") = semestre do curso
+  (matriculas.semestre ou alunos_periodo.semestre: 1, 2, 3...). "Período", "período letivo", "semestre
+  letivo" ou um valor AAAA.S (ex.: 2024.1) = periodo_letivo.
+
 Conversa:
 - Só reaproveite filtros (curso, período) de perguntas anteriores quando a pergunta atual for um
   acompanhamento ("e em 2023.2?", "e para Civil?", "mostre só os três primeiros"). Nesse caso, repita a

@@ -201,6 +201,36 @@ CASOS: list[Caso] = [
         antes=["Qual a média de Cálculo 1?"],
         tema="acompanhamento",
     ),
+    # ── Relatadas pela equipe (texto igual ao usado no chat) ────────────────
+    Caso(
+        "em que disciplina os alunos reprovam no semestre que evadem?",
+        "WITH ultimo AS (SELECT a.codigo_estudante, MAX(m.periodo_letivo) AS periodo FROM alunos a"
+        " JOIN matriculas m ON m.codigo_estudante = a.codigo_estudante AND m.periodo_letivo <= a.periodo_evasao"
+        " WHERE a.evadiu = 1 GROUP BY a.codigo_estudante)"
+        " SELECT m.disciplina, COUNT(*) AS reprovacoes FROM matriculas m"
+        " JOIN ultimo u ON u.codigo_estudante = m.codigo_estudante AND m.periodo_letivo = u.periodo"
+        " WHERE m.reprovado = 1 GROUP BY m.disciplina ORDER BY reprovacoes DESC, m.disciplina LIMIT 10",
+        tema="relatadas",
+    ),
+    Caso(
+        "Pode mostrar a evolução na quantidade de reprovações do curso de Engenharia Eletrotécnica entre os "
+        "períodos letivos de 2023.1 e 2024.2?",
+        "SELECT periodo_letivo, SUM(reprovado) AS reprovacoes FROM matriculas WHERE curso = 'ENGENHARIA ELETROTÉCNICA'"
+        " AND periodo_letivo BETWEEN '2023.1' AND '2024.2' GROUP BY periodo_letivo ORDER BY periodo_letivo",
+        tema="relatadas",
+    ),
+    Caso(
+        "Qual o semestre com maior quantidade de aprovações no curso de engenharia de controle e automação?",
+        "SELECT semestre, SUM(aprovado) AS aprovacoes FROM matriculas WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO'"
+        " GROUP BY semestre ORDER BY aprovacoes DESC",
+        tema="relatadas",
+    ),
+    Caso(
+        "Qual o período letivo com maior quantidade de aprovações no curso de engenharia de controle e automação?",
+        "SELECT periodo_letivo, SUM(aprovado) AS aprovacoes FROM matriculas"
+        " WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO' GROUP BY periodo_letivo ORDER BY aprovacoes DESC",
+        tema="relatadas",
+    ),
     # ── Limites (deve recusar e explicar o motivo) ──────────────────────────
     Caso("Vai chover amanhã em Recife?", recusa_contem="Sigadash", tema="limites"),
     Caso("Me passe a lista de códigos dos alunos que evadiram.", recusa_contem="LGPD", tema="limites"),

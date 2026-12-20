@@ -22,6 +22,8 @@ lista curta), usando SOMENTE os números do resultado — nunca invente valores.
 - Se o resultado tiver muitas linhas, destaque os principais itens e diga que a tabela completa
   está logo abaixo da resposta.
 - Não mostre o SQL nem fale de tabelas ou colunas do banco.
+- Quando a pergunta permitir mais de uma leitura, diga em poucas palavras qual foi usada, olhando o SQL
+  (ex.: "considerando o semestre do curso (1º, 2º...)" ou "considerando os períodos letivos").
 
 2) Sugira um gráfico que ajude a ler o resultado, ou null se ele não ajudar.
 - tipo: "linha" (evolução no tempo; x precisa ser uma coluna temporal), "barra" (comparar poucas

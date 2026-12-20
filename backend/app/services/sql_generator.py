@@ -133,6 +133,20 @@ EXEMPLOS: list[tuple[str, str]] = [
         " GROUP BY periodo_letivo HAVING avaliados > 0 ORDER BY periodo_letivo",
     ),
     (
+        "Em quais disciplinas os alunos mais reprovam no último semestre antes de evadir?",
+        "WITH ultimo AS (SELECT a.codigo_estudante, MAX(m.periodo_letivo) AS periodo FROM alunos a"
+        " JOIN matriculas m ON m.codigo_estudante = a.codigo_estudante AND m.periodo_letivo <= a.periodo_evasao"
+        " WHERE a.evadiu = 1 GROUP BY a.codigo_estudante)"
+        " SELECT m.disciplina, COUNT(*) AS reprovacoes FROM matriculas m"
+        " JOIN ultimo u ON u.codigo_estudante = m.codigo_estudante AND m.periodo_letivo = u.periodo"
+        " WHERE m.reprovado = 1 GROUP BY m.disciplina ORDER BY reprovacoes DESC LIMIT 10",
+    ),
+    (
+        "Em qual semestre do curso há mais aprovações em Engenharia Mecatrônica?",
+        "SELECT semestre, SUM(aprovado) AS aprovacoes FROM matriculas"
+        " WHERE curso = 'ENGENHARIA MECATRÔNICA' GROUP BY semestre ORDER BY aprovacoes DESC",
+    ),
+    (
         "Compare a taxa de reprovação de Física 1 entre os cursos.",
         "SELECT curso, SUM(aprovado) + SUM(reprovado) AS avaliados,"
         " ROUND(100.0 * SUM(reprovado) / (SUM(aprovado) + SUM(reprovado)), 1) AS taxa_reprovacao_pct"
@@ -175,7 +189,8 @@ Responda APENAS com um JSON no formato:
 {{"relevante": true, "sql": "<consulta>"}}
 Antes de recusar, confira o schema, as regras e os valores: perguntas sobre cursos, períodos,
 situação dos alunos, evasão (inclusive tipo de saída e semestre), formação, ingressantes, disciplinas
-(inclusive do primeiro ano), notas e faltas SÃO respondíveis. Se, mesmo assim, a pergunta não puder ser
+(inclusive do primeiro ano), notas, faltas e cruzamentos entre eles (ex.: disciplinas em que reprovam os
+alunos que evadem) SÃO respondíveis. Se, mesmo assim, a pergunta não puder ser
 respondida com esses dados, responda com o TIPO do motivo:
 {{"relevante": false, "sql": null, "tipo": "<lgpd | alteracao | causas | fora_do_escopo>"}}
 - "lgpd": pede dados de alunos individuais (códigos, nomes, lista de alunos). Ex.: "Liste os códigos dos alunos".
