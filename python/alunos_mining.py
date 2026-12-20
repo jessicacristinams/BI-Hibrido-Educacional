@@ -14,9 +14,14 @@ Saídas:
 Regras:
   * Categoria de cada (aluno, período) pela prioridade
         FORMADO > EVADIDO > RETIDO > ATIVO
-    sobre as situações (DS_TP_SIT_ACAD) observadas naquele período.
+    sobre as situações (DS_TP_SIT_ACAD) observadas naquele período:
+        FORMADO  FORMADO, INTEGRALIZADO
+        EVADIDO  EXCLUÍDO, DESLIGAMENTO, DESVINCULADO, TRANSFERENCIA EXTERNA/INTERNA
+        RETIDO   TRANCAMENTO, REINTEGRAÇÃO
+        ATIVO    MATRICULADO, MATRICULA VINCULO, MATRICULADO SOB JUDICE, INTERCAMBIO,
+                 MOBILIDADE ESTUDANTIL (e qualquer valor novo, com aviso no log)
   * Regra dos 13 semestres: um período ATIVO cujo semestre BRUTO (sem piso)
-    passa de LIMITE_SEMESTRES é rebaixado para RETIDO.
+    é LIMITE_SEMESTRES (13º) ou mais vira RETIDO.
   * Para exibição, semestre recebe piso 1 (casos de admissão registrada depois
     do primeiro histórico).
   * Evasão = primeiro período EVADIDO (período, semestre, tipo bruto de saída).
@@ -47,17 +52,17 @@ from common import (
 )
 
 # Parâmetros de negócio
-LIMITE_SEMESTRES = 13  # semestre bruto > 13 com situação ativa => RETIDO
+LIMITE_SEMESTRES = 13  # a partir do 13º semestre (bruto), situação ativa => RETIDO
 PISO_SEMESTRE = 1
 
 ATIVO, EVADIDO, RETIDO, FORMADO = "ATIVO", "EVADIDO", "RETIDO", "FORMADO"
 
 # Prioridade entre as situações de base observadas num mesmo período.
-PRIORIDADE = {ATIVO: 1, EVADIDO: 2, FORMADO: 3}
+PRIORIDADE = {ATIVO: 1, RETIDO: 2, EVADIDO: 3, FORMADO: 4}
 POR_PRIORIDADE = {v: k for k, v in PRIORIDADE.items()}
 
 # Mapeamento DS_TP_SIT_ACAD (normalizado, sem acento)
-SITUACOES_FORMADO = {"FORMADO"}
+SITUACOES_FORMADO = {"FORMADO", "INTEGRALIZADO"}
 SITUACOES_EVADIDO = {
     "EXCLUIDO",
     "DESVINCULADO",
@@ -65,14 +70,13 @@ SITUACOES_EVADIDO = {
     "TRANSFERENCIA EXTERNA",
     "TRANSFERENCIA INTERNA",
 }
+SITUACOES_RETIDO = {"TRANCAMENTO", "REINTEGRACAO"}  # situações temporárias especiais
 SITUACOES_ATIVO = {
     "MATRICULADO",
     "MATRICULA VINCULO",
-    "TRANCAMENTO",
+    "MATRICULADO SOB JUDICE",
     "INTERCAMBIO",
-    "REINTEGRACAO",
     "MOBILIDADE ESTUDANTIL",
-    "INTEGRALIZADO",
 }
 
 
@@ -81,6 +85,8 @@ def _categoria_base(sit_norm: str | None) -> str:
         return FORMADO
     if sit_norm in SITUACOES_EVADIDO:
         return EVADIDO
+    if sit_norm in SITUACOES_RETIDO:
+        return RETIDO
     return ATIVO
 
 
@@ -100,7 +106,7 @@ def mine_alunos(df: pd.DataFrame) -> dict[str, Any]:
 
     # situação de base de cada linha
     sit_norm = base[COL_SIT_ACAD].map(normalize_text)
-    conhecidas = SITUACOES_FORMADO | SITUACOES_EVADIDO | SITUACOES_ATIVO
+    conhecidas = SITUACOES_FORMADO | SITUACOES_EVADIDO | SITUACOES_RETIDO | SITUACOES_ATIVO
     desconhecidas = sorted({s for s in sit_norm.dropna().unique() if s not in conhecidas})
     if desconhecidas:
         _log(f"situações não mapeadas (tratadas como ATIVO): {desconhecidas}")
@@ -143,7 +149,7 @@ def mine_alunos(df: pd.DataFrame) -> dict[str, Any]:
 
     # regra dos 13 semestres
     def _cat_final(cat: str, sem_bruto: int | None) -> str:
-        if cat == ATIVO and sem_bruto is not None and sem_bruto > LIMITE_SEMESTRES:
+        if cat == ATIVO and sem_bruto is not None and sem_bruto >= LIMITE_SEMESTRES:
             return RETIDO
         return cat
 

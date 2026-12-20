@@ -27,9 +27,10 @@ sobre as situações `DS_TP_SIT_ACAD` observadas no período:
 
 | Categoria de base | Valores de `DS_TP_SIT_ACAD` |
 |---|---|
-| FORMADO | FORMADO |
+| FORMADO | FORMADO, INTEGRALIZADO |
 | EVADIDO | EXCLUÍDO, DESVINCULADO, DESLIGAMENTO, TRANSFERENCIA EXTERNA, TRANSFERENCIA INTERNA |
-| ATIVO | MATRICULADO, MATRICULA VINCULO, TRANCAMENTO, INTERCAMBIO, REINTEGRAÇÃO, MOBILIDADE ESTUDANTIL, INTEGRALIZADO (e qualquer valor novo, com aviso no log) |
+| RETIDO | TRANCAMENTO, REINTEGRAÇÃO |
+| ATIVO | MATRICULADO, MATRICULA VINCULO, MATRICULADO SOB JUDICE, INTERCAMBIO, MOBILIDADE ESTUDANTIL (e qualquer valor novo, com aviso no log) |
 
 Requerimento :
   pandas>=2.0
@@ -38,8 +39,8 @@ As listas ficam em constantes no topo de `alunos_mining.py`.
 
 **Semestre cursado** = `2×(ano_período − ano_admissão) + (sem_período − sem_admissão) + 1`.
 
-**Regra dos 13 semestres** — período ATIVO com semestre **bruto** maior que 13
-(`LIMITE_SEMESTRES`) vira RETIDO.
+**Regra dos 13 semestres** — período ATIVO com semestre **bruto** igual ou maior
+que 13 (`LIMITE_SEMESTRES`; a partir do 13º semestre) vira RETIDO.
 
 **Piso de exibição** — semestre exibido nunca é menor que 1. A regra dos 13 usa o valor bruto.
 

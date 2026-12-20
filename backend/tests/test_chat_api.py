@@ -83,10 +83,15 @@ def test_corrige_sql_apos_erro(make_client):
 
 
 def test_resultado_vazio_nao_chama_o_redator(make_client):
-    llm = FakeLLM([{"relevante": True, "sql": "SELECT AVG(media_final) AS m FROM matriculas WHERE periodo_letivo = '1900.1'"}])
+    """Período inexistente: o modelo é avisado (valor inexistente, depois consulta vazia) e, se insistir,
+    o chat responde que não encontrou registros, sem chamar o redator."""
+    sql = {"relevante": True, "sql": "SELECT AVG(media_final) AS m FROM matriculas WHERE periodo_letivo = '1900.1'"}
+    llm = FakeLLM([sql, sql, sql])
     r = make_client(llm).post("/api/chat", json={"pergunta": "Média em 1900.1?"})
     assert r.json()["resposta"] == SEM_RESULTADOS
-    assert len(llm.chamadas) == 1
+    assert len(llm.chamadas) == 3
+    assert "não existem no banco" in llm.chamadas[1]["messages"][-1]["content"]
+    assert "não retornou nenhuma linha" in llm.chamadas[2]["messages"][-1]["content"]
 
 
 def test_sem_chave_openai_responde_503(make_client, db_path):
@@ -170,3 +175,80 @@ def test_recusa_usa_texto_fixo_pelo_tipo(make_client, tipo, trecho):
     llm = FakeLLM([{"relevante": False, "sql": None, "tipo": tipo}])
     r = make_client(llm).post("/api/chat", json={"pergunta": "qualquer coisa"})
     assert trecho in r.json()["resposta"] and r.json()["sql"] is None
+
+
+# ── Valores dos filtros e consulta vazia ──────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "filtro",
+    [
+        "curso_busca = 'ENGENHARIA ELETROTÉCNICA'",   # acento numa coluna *_busca (que não tem acento)
+        "curso = 'Engenharia Eletrotecnica'",          # caixa e acento diferentes do nome gravado
+        "curso_busca LIKE '%eletrotécnica%'",          # LIKE com acento e minúsculas
+    ],
+)
+def test_filtro_com_grafia_diferente_e_corrigido_sem_nova_chamada(make_client, filtro):
+    llm = FakeLLM([{"relevante": True, "sql": f"SELECT periodo_letivo, SUM(reprovado) AS reprovacoes FROM matriculas WHERE {filtro} GROUP BY periodo_letivo"}, "ok"])
+    r = make_client(llm).post("/api/chat", json={"pergunta": "Reprovações de Eletrotécnica por período?"})
+    assert r.status_code == 200 and r.json()["dados"], r.json()
+    assert len(llm.chamadas) == 2  # 1 SQL + 1 redação: a correção não gastou chamada ao modelo
+
+
+def test_valor_inexistente_volta_ao_modelo_com_sugestoes(make_client):
+    llm = FakeLLM([
+        {"relevante": True, "sql": "SELECT COUNT(*) AS n FROM alunos WHERE curso = 'ENGENHARIA ELETRICA'"},
+        {"relevante": True, "sql": "SELECT COUNT(*) AS n FROM alunos WHERE curso = 'ENGENHARIA ELETROTÉCNICA'"},
+        "ok",
+    ])
+    r = make_client(llm).post("/api/chat", json={"pergunta": "Quantos alunos tem Engenharia Elétrica?"})
+    assert r.json()["dados"][0][0] > 0
+    aviso = llm.chamadas[1]["messages"][-1]["content"]
+    assert "'ENGENHARIA ELETRICA'" in aviso and "ENGENHARIA ELETROTÉCNICA" in aviso
+
+
+def test_consulta_vazia_volta_ao_modelo_uma_vez(make_client):
+    llm = FakeLLM([
+        {"relevante": True, "sql": "SELECT curso, COUNT(*) AS n FROM alunos WHERE situacao_atual = 'EVADIDO' AND semestre_atual > 999 GROUP BY curso"},
+        {"relevante": True, "sql": "SELECT curso, COUNT(*) AS n FROM alunos WHERE situacao_atual = 'EVADIDO' GROUP BY curso"},
+        "ok",
+    ])
+    r = make_client(llm).post("/api/chat", json={"pergunta": "Quantos evadidos por curso?"})
+    assert r.json()["dados"] and r.json()["dados"][0][1] > 0
+    assert "não retornou nenhuma linha" in llm.chamadas[1]["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # 1ª versão relatada: evadiu = 1 (evadiu alguma vez, inclusive quem voltou)
+        "SELECT curso, COUNT(*) AS evadidos FROM alunos WHERE evadiu = 1 AND curso IN "
+        "('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC",
+        # 2ª versão relatada: soma em alunos_periodo sem período (conta o aluno uma vez por período)
+        "SELECT curso, SUM(categoria = 'EVADIDO') AS evadidos FROM alunos_periodo WHERE curso IN "
+        "('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC",
+    ],
+)
+def test_evadidos_por_curso_batem_com_o_card_do_dashboard(make_client, db_path, sql):
+    """Perguntas relatadas em que o total do chat não batia com o card do dashboard."""
+    from app.painel.alunos import painel_alunos
+
+    llm = FakeLLM([{"relevante": True, "sql": sql}, "ok"])
+    body = make_client(llm).post("/api/chat", json={"pergunta": "Compare os evadidos de Computação e Civil"}).json()
+    assert "situacao_atual" in body["sql"]
+    for curso, evadidos in body["dados"]:
+        card = next(k for k in painel_alunos(db_path, curso, [], [])["kpis"] if k["categoria"] == "EVADIDO")
+        assert evadidos == card["total"], curso
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT tipo_evasao, COUNT(*) AS n FROM alunos WHERE evadiu = 1 GROUP BY tipo_evasao",
+        "SELECT semestre_evasao, COUNT(*) AS n FROM alunos WHERE evadiu = 1 GROUP BY semestre_evasao",
+    ],
+)
+def test_perguntas_sobre_o_evento_continuam_com_evadiu(make_client, sql):
+    llm = FakeLLM([{"relevante": True, "sql": sql}, "ok"])
+    body = make_client(llm).post("/api/chat", json={"pergunta": "x"}).json()
+    assert "evadiu = 1" in body["sql"] and "situacao_atual" not in body["sql"]

@@ -23,6 +23,11 @@ EXEMPLOS: list[tuple[str, str]] = [
         " FROM alunos GROUP BY curso ORDER BY taxa_evasao_pct DESC",
     ),
     (
+        "Faça um gráfico comparando os alunos evadidos de Engenharia Civil e Engenharia Mecânica.",
+        "SELECT curso, SUM(situacao_atual = 'EVADIDO') AS evadidos FROM alunos"
+        " WHERE curso IN ('ENGENHARIA CIVIL', 'ENGENHARIA MECÂNICA') GROUP BY curso ORDER BY evadidos DESC",
+    ),
+    (
         "Qual curso tem a maior proporção de formados?",
         "SELECT curso, COUNT(*) AS total_alunos, SUM(situacao_atual = 'FORMADO') AS formados,"
         " ROUND(100.0 * SUM(situacao_atual = 'FORMADO') / COUNT(*), 1) AS taxa_formados_pct"
@@ -112,6 +117,21 @@ EXEMPLOS: list[tuple[str, str]] = [
         " WHERE periodo_admissao IS NOT NULL GROUP BY periodo_admissao, curso ORDER BY periodo_admissao, curso",
     ),
     (
+        "Quantas pessoas foram aprovadas em Engenharia Civil em 2020?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CIVIL' AND SUBSTR(periodo_admissao, 1, 4) = '2020'",
+    ),
+    (
+        "Quantos alunos entraram por ano em Engenharia da Computação?",
+        "SELECT SUBSTR(periodo_admissao, 1, 4) AS ano, COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA COMPUTACÃO' AND periodo_admissao IS NOT NULL GROUP BY ano ORDER BY ano",
+    ),
+    (
+        "Qual curso recebeu mais calouros em 2023?",
+        "SELECT curso, COUNT(*) AS ingressantes FROM alunos WHERE SUBSTR(periodo_admissao, 1, 4) = '2023'"
+        " GROUP BY curso ORDER BY ingressantes DESC",
+    ),
+    (
         "Quais disciplinas possuem maior taxa de reprovação?",
         "SELECT disciplina, SUM(aprovado) + SUM(reprovado) AS avaliados,"
         " ROUND(100.0 * SUM(reprovado) / (SUM(aprovado) + SUM(reprovado)), 1) AS taxa_reprovacao_pct"
@@ -131,6 +151,20 @@ EXEMPLOS: list[tuple[str, str]] = [
         " ROUND(100.0 * SUM(aprovado) / (SUM(aprovado) + SUM(reprovado)), 1) AS taxa_aprovacao_pct"
         " FROM matriculas WHERE disciplina_busca = 'GEOMETRIA ANALITICA'"
         " GROUP BY periodo_letivo HAVING avaliados > 0 ORDER BY periodo_letivo",
+    ),
+    (
+        "Em quais disciplinas os alunos mais reprovam no último semestre antes de evadir?",
+        "WITH ultimo AS (SELECT a.codigo_estudante, MAX(m.periodo_letivo) AS periodo FROM alunos a"
+        " JOIN matriculas m ON m.codigo_estudante = a.codigo_estudante AND m.periodo_letivo <= a.periodo_evasao"
+        " WHERE a.evadiu = 1 GROUP BY a.codigo_estudante)"
+        " SELECT m.disciplina, COUNT(*) AS reprovacoes FROM matriculas m"
+        " JOIN ultimo u ON u.codigo_estudante = m.codigo_estudante AND m.periodo_letivo = u.periodo"
+        " WHERE m.reprovado = 1 GROUP BY m.disciplina ORDER BY reprovacoes DESC LIMIT 10",
+    ),
+    (
+        "Em qual semestre do curso há mais aprovações em Engenharia Mecatrônica?",
+        "SELECT semestre, SUM(aprovado) AS aprovacoes FROM matriculas"
+        " WHERE curso = 'ENGENHARIA MECATRÔNICA' GROUP BY semestre ORDER BY aprovacoes DESC",
     ),
     (
         "Compare a taxa de reprovação de Física 1 entre os cursos.",
@@ -175,7 +209,8 @@ Responda APENAS com um JSON no formato:
 {{"relevante": true, "sql": "<consulta>"}}
 Antes de recusar, confira o schema, as regras e os valores: perguntas sobre cursos, períodos,
 situação dos alunos, evasão (inclusive tipo de saída e semestre), formação, ingressantes, disciplinas
-(inclusive do primeiro ano), notas e faltas SÃO respondíveis. Se, mesmo assim, a pergunta não puder ser
+(inclusive do primeiro ano), notas, faltas e cruzamentos entre eles (ex.: disciplinas em que reprovam os
+alunos que evadem) SÃO respondíveis. Se, mesmo assim, a pergunta não puder ser
 respondida com esses dados, responda com o TIPO do motivo:
 {{"relevante": false, "sql": null, "tipo": "<lgpd | alteracao | causas | fora_do_escopo>"}}
 - "lgpd": pede dados de alunos individuais (códigos, nomes, lista de alunos). Ex.: "Liste os códigos dos alunos".

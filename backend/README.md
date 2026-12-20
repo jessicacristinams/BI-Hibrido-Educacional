@@ -161,9 +161,22 @@ Para respostas mais rápidas, inicie o Ollama com `OLLAMA_NUM_PARALLEL=2`: o pro
 resposta ficam em memória, e a partir da segunda pergunta o modelo só lê o texto novo (num teste sem
 GPU, a geração do SQL caiu de ~165 s para ~30 s).
 
+## Correções automáticas do SQL gerado
+
+Antes de executar a consulta do modelo, o backend (`app/services/valores.py`) confere os valores dos
+filtros contra o banco, como na recuperação de valores do CHESS: diferenças só de acento, caixa ou espaços
+(ex.: `curso_busca = 'ENGENHARIA ELETROTÉCNICA'`) são corrigidas na hora; valores que não existem voltam
+ao modelo com os parecidos (ex.: 'ENGENHARIA ELETRICA' → 'ENGENHARIA ELETROTÉCNICA'). Se a consulta
+executar sem linhas, ela também volta ao modelo uma vez para revisar os filtros (autocorreção com o
+resultado da execução, como no DIN-SQL e no MAC-SQL). Quando a consulta usa `evadiu`/`formou` só para
+contar alunos (sem semestre, período ou tipo de saída), o backend troca por `situacao_atual`, para o total
+bater com os cards do dashboard (`evadiu = 1` inclui quem evadiu e depois voltou). Do mesmo modo, uma contagem
+em `alunos_periodo` que não cita período nem semestre vira contagem em `alunos` pela situação atual (sem
+fixar o período, a soma contaria o mesmo aluno uma vez por período).
+
 ## Avaliação do chat
 
-`scripts/avaliar_chat.py` mede se o chat responde com os números certos. São 28 perguntas
+`scripts/avaliar_chat.py` mede se o chat responde com os números certos. São 33 perguntas
 (evasão, retenção, disciplinas, comparações, acompanhamento e limites), escritas de outro jeito que
 os exemplos do prompt, para medir se o chat entende perguntas parecidas. Cada uma tem uma consulta de
 referência conferida com o dashboard. O script faz a pergunta ao modelo configurado no `.env`, roda a

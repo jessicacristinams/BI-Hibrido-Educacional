@@ -14,12 +14,20 @@ from app.services.chart_spec import escolher_grafico
 from app.services.llm import LLMClient, LLMMessage
 from app.services.sql_generator import generate_sql
 from app.services.sql_guard import validate_select
+from app.services.valores import revisar_valores, usar_situacao_atual
 
 log = logging.getLogger(__name__)
 
 SEM_CONSULTA_VALIDA = (
     "Não consegui montar uma consulta válida para essa pergunta. Tente reformular, indicando por exemplo "
     "o curso, a disciplina ou o período letivo."
+)
+
+# Autocorreção com o resultado da execução (como no DIN-SQL/MAC-SQL): consulta vazia volta ao modelo uma vez.
+CONSULTA_VAZIA = (
+    "A consulta executou sem erro, mas não retornou nenhuma linha. Confira se os filtros (curso, disciplina, "
+    "período, categoria) e as tabelas estão certos para a pergunta. Se o resultado vazio for o correto, "
+    "devolva a mesma consulta."
 )
 
 FORA_DO_ESCOPO = (
@@ -42,8 +50,10 @@ class ChatService:
         banco = descricao_banco(self._settings.database_path)
         historico = self._historico(req)
         erro_anterior: tuple[str, str] | None = None
+        erros = 0
+        revisou_valores = revisou_vazio = False  # cada revisão extra acontece no máximo uma vez
 
-        for tentativa in range(1, self._settings.max_tentativas_sql + 1):
+        while True:
             gerado = generate_sql(self._llm, banco, req.pergunta, historico, erro_anterior)
             if not gerado.relevante or not gerado.sql:
                 if erro_anterior:
@@ -52,20 +62,36 @@ class ChatService:
                 return gerado.motivo or FORA_DO_ESCOPO
             try:
                 sql = validate_select(gerado.sql, TABELAS_PERMITIDAS)
+                sql, trocadas = usar_situacao_atual(sql)
+                if trocadas:
+                    log.info("situação atual em vez de evento: %s", "; ".join(trocadas))
+                revisao = revisar_valores(sql, self._settings.database_path)
+                if revisao.corrigidos:
+                    log.info("valores corrigidos: %s", "; ".join(revisao.corrigidos))
+                sql = revisao.sql
+                if revisao.problemas and not revisou_valores:
+                    revisou_valores = True
+                    log.info("valores inexistentes: %s", "; ".join(revisao.problemas))
+                    erro_anterior = (sql, revisao.mensagem())
+                    continue
                 resultado = execute_select(
                     self._settings.database_path,
                     sql,
                     self._settings.max_linhas_resposta,
                     self._settings.sql_timeout_s,
                 )
-                return sql, resultado
             except (UnsafeSQLError, SQLExecutionError) as exc:
-                log.warning("tentativa %d falhou: %s | sql=%s", tentativa, exc, gerado.sql)
-                if tentativa == self._settings.max_tentativas_sql:
+                erros += 1
+                log.warning("tentativa com erro %d: %s | sql=%s", erros, exc, gerado.sql)
+                if erros >= self._settings.max_tentativas_sql:
                     raise
                 erro_anterior = (gerado.sql, str(exc))
-
-        raise AssertionError("inalcançável")
+                continue
+            if resultado_vazio(resultado) and not revisou_vazio:
+                revisou_vazio = True
+                erro_anterior = (sql, CONSULTA_VAZIA)
+                continue
+            return sql, resultado
 
     def responder(self, req: ChatRequest) -> ChatResponse:
         consulta = self._consultar(req)

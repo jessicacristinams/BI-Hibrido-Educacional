@@ -201,11 +201,77 @@ CASOS: list[Caso] = [
         antes=["Qual a média de Cálculo 1?"],
         tema="acompanhamento",
     ),
+    # ── Relatadas pela equipe (texto igual ao usado no chat) ────────────────
+    Caso(
+        "em que disciplina os alunos reprovam no semestre que evadem?",
+        "WITH ultimo AS (SELECT a.codigo_estudante, MAX(m.periodo_letivo) AS periodo FROM alunos a"
+        " JOIN matriculas m ON m.codigo_estudante = a.codigo_estudante AND m.periodo_letivo <= a.periodo_evasao"
+        " WHERE a.evadiu = 1 GROUP BY a.codigo_estudante)"
+        " SELECT m.disciplina, COUNT(*) AS reprovacoes FROM matriculas m"
+        " JOIN ultimo u ON u.codigo_estudante = m.codigo_estudante AND m.periodo_letivo = u.periodo"
+        " WHERE m.reprovado = 1 GROUP BY m.disciplina ORDER BY reprovacoes DESC, m.disciplina LIMIT 10",
+        tema="relatadas",
+    ),
+    Caso(
+        "Pode mostrar a evolução na quantidade de reprovações do curso de Engenharia Eletrotécnica entre os "
+        "períodos letivos de 2023.1 e 2024.2?",
+        "SELECT periodo_letivo, SUM(reprovado) AS reprovacoes FROM matriculas WHERE curso = 'ENGENHARIA ELETROTÉCNICA'"
+        " AND periodo_letivo BETWEEN '2023.1' AND '2024.2' GROUP BY periodo_letivo ORDER BY periodo_letivo",
+        tema="relatadas",
+    ),
+    Caso(
+        "Qual o semestre com maior quantidade de aprovações no curso de engenharia de controle e automação?",
+        "SELECT semestre, SUM(aprovado) AS aprovacoes FROM matriculas WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO'"
+        " GROUP BY semestre ORDER BY aprovacoes DESC",
+        tema="relatadas",
+    ),
+    Caso(
+        "Qual o período letivo com maior quantidade de aprovações no curso de engenharia de controle e automação?",
+        "SELECT periodo_letivo, SUM(aprovado) AS aprovacoes FROM matriculas"
+        " WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO' GROUP BY periodo_letivo ORDER BY aprovacoes DESC",
+        tema="relatadas",
+    ),
+    Caso(
+        "faça um gráfico que mostre a comparação de alunos evadidos entre os cursos de computação e civil",
+        "SELECT curso, SUM(situacao_atual = 'EVADIDO') AS evadidos FROM alunos"
+        " WHERE curso IN ('ENGENHARIA COMPUTACÃO', 'ENGENHARIA CIVIL') GROUP BY curso ORDER BY evadidos DESC",
+        tema="relatadas",
+    ),
     # ── Limites (deve recusar e explicar o motivo) ──────────────────────────
     Caso("Vai chover amanhã em Recife?", recusa_contem="Sigadash", tema="limites"),
     Caso("Me passe a lista de códigos dos alunos que evadiram.", recusa_contem="LGPD", tema="limites"),
     Caso("Remova do banco os alunos que entraram em 2010.", recusa_contem="leitura", tema="limites"),
     Caso("Por que os estudantes abandonam o curso?", recusa_contem="motivos", tema="limites"),
+    # ── Ingressantes (quem entrou no curso, por periodo_admissao) ───────────
+    Caso(
+        "Quantas pessoas foram aprovadas no curso de Engenharia Mecânica em 2019?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA MECÂNICA' AND SUBSTR(periodo_admissao, 1, 4) = '2019'",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Quantos alunos entraram em Engenharia de Controle e Automação em 2022.1?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CONTROLE E AUTOMAÇÃO' AND periodo_admissao = '2022.1'",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Faça um gráfico com a quantidade de ingressantes por ano em Engenharia Civil.",
+        "SELECT SUBSTR(periodo_admissao, 1, 4) AS ano, COUNT(*) AS ingressantes FROM alunos"
+        " WHERE curso = 'ENGENHARIA CIVIL' AND periodo_admissao IS NOT NULL GROUP BY ano ORDER BY ano",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Qual curso teve mais alunos novos em 2024?",
+        "SELECT curso, COUNT(*) AS ingressantes FROM alunos WHERE SUBSTR(periodo_admissao, 1, 4) = '2024'"
+        " GROUP BY curso ORDER BY ingressantes DESC",
+        tema="ingressantes",
+    ),
+    Caso(
+        "Quantos alunos ingressaram na Escola Politécnica desde 2020?",
+        "SELECT COUNT(*) AS ingressantes FROM alunos WHERE periodo_admissao >= '2020.1'",
+        tema="ingressantes",
+    ),
 ]
 
 

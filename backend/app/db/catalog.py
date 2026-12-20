@@ -61,7 +61,7 @@ TABLE matriculas  -- uma linha por matrícula de um aluno em uma disciplina
 REGRAS_NEGOCIO = """\
 - Todos os dados são da Escola Politécnica (único polo).
 - Períodos letivos têm o formato 'AAAA.S' (ex.: '2023.1'); a comparação de texto respeita a ordem cronológica.
-- Situação do aluno: FORMADO > EVADIDO > RETIDO > ATIVO. RETIDO = aluno ativo que já passou do 13º semestre.
+- Situação do aluno: FORMADO > EVADIDO > RETIDO > ATIVO. FORMADO inclui INTEGRALIZADO; EVADIDO = EXCLUÍDO, DESLIGAMENTO, DESVINCULADO, TRANSFERÊNCIA EXTERNA/INTERNA; RETIDO = TRANCAMENTO, REINTEGRAÇÃO ou aluno ativo a partir do 13º semestre; ATIVO = matriculado (inclusive sob júdice, vínculo, intercâmbio e mobilidade).
 - "Taxa", "proporção", "percentual", "índice" e "porcentagem" significam a mesma coisa (em %).
 
 Cursos:
@@ -93,7 +93,15 @@ Situação dos alunos (igual aos cards do dashboard):
   "evadiram nos N primeiros semestres" = semestre_evasao <= N) e alunos.tipo_evasao ("tipo de saída",
   "forma de saída"), sempre com evadiu = 1. "Em quantos semestres se formam" / "tempo médio até a
   formatura" = AVG(alunos.semestre_formacao) com formou = 1 (não subtraia outras colunas).
-- Ingressantes por período = alunos agrupados por periodo_admissao.
+
+Ingressantes (quem entrou no curso):
+- "Entraram", "ingressaram", "ingressantes", "admitidos", "calouros", "novos alunos", "foram aprovados no
+  curso/vestibular/SISU", "passaram em [curso]" = alunos contados pela data de entrada: COUNT(*) FROM alunos
+  com periodo_admissao. Não use alunos_periodo nem matriculas para isso.
+- Ano de entrada ("em 2020", "por ano") = SUBSTR(periodo_admissao, 1, 4) (ex.: SUBSTR(periodo_admissao, 1, 4)
+  = '2020'); período de entrada ("em 2020.1", "por período/semestre de entrada") = periodo_admissao.
+- Pessoas "aprovadas no curso" = ingressantes; "aprovações" ou "aprovados em disciplinas" = matriculas.aprovado.
+- "Desde/a partir de AAAA" = periodo_admissao >= 'AAAA.1'; "até AAAA" = periodo_admissao <= 'AAAA.2'.
 
 Disciplinas:
 - Taxa de aprovação = SUM(aprovado) ÷ (SUM(aprovado) + SUM(reprovado)) — o denominador NÃO é COUNT(*), que
@@ -107,6 +115,15 @@ Disciplinas:
 - "Primeiro ano", "primeiros semestres", "início do curso" = matriculas.semestre <= 2 ("primeiro período" ou
   "primeiro semestre" = semestre = 1). É o semestre do curso, NÃO um período letivo como 2023.1.
 - Médias de nota e de faltas consideram só valores não nulos (AVG já ignora NULL).
+
+Cruzamentos e termos ambíguos:
+- Perguntas que cruzam evasão ou formação com disciplinas (ex.: "em que disciplinas reprovam os alunos que
+  evadem", "notas de quem se formou") SÃO respondíveis: junte alunos e matriculas por codigo_estudante (o
+  código só pode aparecer no JOIN, nunca no resultado). "No semestre em que evadem" = o último período com
+  matrícula do aluno até alunos.periodo_evasao.
+- "Semestre" sozinho ("qual semestre", "no 3º semestre", "semestre do curso") = semestre do curso
+  (matriculas.semestre ou alunos_periodo.semestre: 1, 2, 3...). "Período", "período letivo", "semestre
+  letivo" ou um valor AAAA.S (ex.: 2024.1) = periodo_letivo.
 
 Conversa:
 - Só reaproveite filtros (curso, período) de perguntas anteriores quando a pergunta atual for um
